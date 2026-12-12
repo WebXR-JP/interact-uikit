@@ -1,6 +1,6 @@
 # GlassUI — 3D空間に配置するガラス風UIコンポーネント
 
-XRift のワールド内に設置できる、透明感のあるガラス風のボタン＆スイッチです。画面に重ねる 2D の Web UI（HTML）ではなく、3D 空間上に存在する立体オブジェクトとして動作します。
+XRift のワールド内に設置できる、透明感のあるガラス風のボタン・スイッチ・スライダー・入力欄です。画面に重ねる 2D の Web UI（HTML）ではなく、3D 空間上に存在する立体オブジェクトとして動作します。
 
 クリック判定には XRift 標準の `Interactable` をそのまま使用しつつ、以下のような「押した手ごたえ（フィードバック）」を追加しています。
 
@@ -45,6 +45,18 @@ import { GlassButton, GlassSlider, GlassSwitch, setGlassEnvironment } from './co
 
 // − ＋ ボタンで値を動かすスライダー（値は 0〜1。自分だけの音量なら useState、インスタンス全体で共有するなら useInstanceState で管理）
 <GlassSlider id="bgm-volume" value={volume} onChange={setVolume} label={{ ja: 'BGM の大きさ', en: 'Music volume', zh: '音乐音量' }} />
+
+// 範囲と刻みを指定したスライダー（0〜110 の整数、10 ごとに目盛り、＋ の右に今の値）。溝そのものを押しても値を選べる
+<GlassSlider id="age" min={0} max={110} step={1} ticks={10} value={age} onChange={setAge} length={0.5} valueLabel={(v) => `${v} 歳`} />
+
+// − [値] ＋ で整数を 1 つずつ動かす数の入れ物
+<GlassStepper id="players" min={1} max={8} value={players} onChange={setPlayers} format={(v) => `${v} 人`} />
+
+// 文字の入力欄（押すと XRift の入力画面が開く。決めた文字が onSubmit に届く）
+<GlassField id="name" value={name} onSubmit={setName} placeholder="なまえ" hint="名前を入れる" />
+
+// 地図や絵の「押した場所」を知る（見た目は使う側で描き、PickArea は見えない当たりの形だけを置く）
+<PickArea id="map" regions={prefectures} onPick={(key, point) => choose(key, point)} onAim={setHover} />
 ```
 
 各コンポーネントの正面は `+z` 方向です。配置する向きは `rotation` で調整してください（少し上向きに傾けると、見下ろした際に押しやすくなります）。
@@ -67,7 +79,10 @@ import { GlassButton, GlassSlider, GlassSwitch, setGlassEnvironment } from './co
 | `GlassButton`（`shape="pill"`） | 横長のカプセル型。内部にアイコンとラベルを横並び表示 | 「次へ」など、テキストで明確に示したい操作 |
 | `GlassButton`（`shape="tile"`） | 角丸の正方形。表面全体に画像を表示 | 画像や動画の選択、サムネイル表示 |
 | `GlassSwitch` | 溝に沿ってノブがスライドするスイッチ | 汎用的な ON / OFF 切り替え |
-| `GlassSlider` | 細い溝の両端に − ＋ ボタンが付いたスライダー。値の位置まで溝が光る（ノブなし） | 音量・明るさ・速度など、`0`〜`1` の値の調整 |
+| `GlassSlider` | 細い溝の両端に − ＋ ボタンが付いたスライダー。値の位置まで溝が光る（ノブなし）。目盛りと値の表示も付けられる | 音量・明るさ・速度など `0`〜`1` の値、年齢など範囲と刻みのある値の調整 |
+| `GlassStepper` | − ＋ ボタンのあいだに値の窓が付いた数の入れ物 | 人数・回数など、整数を 1 つずつ動かす値 |
+| `GlassField` | ほぼ平らな角丸のガラスの入力欄。狙うと下線が光る | 名前・郵便番号など、文字の入力（XRift の `TextInput`） |
+| `PickArea` | 見た目なし。見えない当たりの形を並べる | 地図の地域・絵の中の物・板の上の好きな位置など、「どこを押したか」を知りたい場面 |
 | `GlassPlate` | 薄いガラスのベースパネル（クリック判定なし） | 複数のボタンをまとめて配置する台座 |
 
 ### `GlassButton` の主な Props
@@ -85,7 +100,10 @@ import { GlassButton, GlassSlider, GlassSwitch, setGlassEnvironment } from './co
 | `onPress` / `hint` / `enabled` / `sound` | クリック時のコールバック / ホバー時の説明文 / 有効・無効の切り替え / 効果音の有無 |
 
 - **`GlassSwitch` の Props**: `id`、`on`、`size`（溝の高さ。デフォルト `0.07` m）、`label`、`labelWidth`、`tint`、`onPress`、`hint`、`enabled`、`sound`
-- **`GlassSlider` の Props**: `id`（両端のボタンの `Interactable` の ID は `${id}-minus` / `${id}-plus`）、`value`（`0`〜`1`）、`onChange`、`length`（溝の長さ。デフォルト `0.2` m）、`size`（溝の高さ。デフォルト `0.022` m）、`label`、`labelWidth`、`tint`（溝の光の色）、`step`（1 回の操作で動く量。デフォルト `0.1`）、`hints`（− ＋ ボタンのホバー時の説明文 `{ minus, plus }`）、`enabled`、`sound`。ボタンを押すと、溝の光が値の位置までなめらかに伸び縮みし、少しのあいだ明るくなります
+- **`GlassSlider` の Props**: `id`（両端のボタンの `Interactable` の ID は `${id}-minus` / `${id}-plus`、溝は `${id}-track:<番号>`）、`value`（`min`〜`max`）、`onChange`、`min` / `max`（値の範囲。デフォルト `0` / `1`）、`length`（溝の長さ。デフォルト `0.2` m）、`size`（溝の高さ。デフォルト `0.022` m）、`label`、`labelWidth`、`tint`（溝の光の色）、`step`（1 回の操作で動く量。デフォルトは範囲の 10 分の 1）、`ticks`（溝の下に打つ目盛りの間隔。値の単位で指定。省略すると目盛りなし）、`pickable`（溝そのものを押してその位置の値にできるか。デフォルト `true`）、`valueLabel` / `valueWidth`（値を文字にする関数を渡すと、＋ ボタンの右に今の値を表示）、`hints`（ホバー時の説明文 `{ minus, plus, track }`）、`enabled`、`sound`。ボタンを押すと、溝の光が値の位置までなめらかに伸び縮みし、少しのあいだ明るくなります。値は常に `step` の刻みにそろえて `onChange` に渡されます（`min` と `max` を省略した従来の使い方は、そのまま同じ動作です）
+- **`GlassStepper` の Props**: `id`（ボタンの ID は `${id}-minus` / `${id}-plus`）、`value`、`onChange`、`min` / `max` / `step`（デフォルト `0` / `99` / `1`）、`format`（値を文字にする関数。`null` で値の表示なし）、`size`（ボタンの直径。デフォルト `0.05` m）、`width`（値の窓の横幅）、`label`、`labelWidth`、`hints`（`{ minus, plus }`）、`enabled`、`sound`。端の値では、その側のボタンが押せなくなります
+- **`GlassField` の Props**: `id`（XRift の `TextInput` の ID）、`value`、`onSubmit`、`placeholder`、`maxLength`、`width` / `height`（デフォルト `0.32` / `0.07` m）、`tint`（狙ったとき・入力済みのときの下線の色）、`showText`（欄の中に文字を描くか。ワールド側で自前の文字を重ねる場合は `false`）、`label`、`labelWidth`、`hint`、`enabled`、`sound`
+- **`PickArea` の Props**: `id`（場所ごとの `Interactable` の ID は `${id}:${key}`）、`regions`（`{ key, geometry, hint }` の配列。`geometry` は `PickArea` の `group` から見た座標の形）、`onPick(key, point)`、`onAim(key, point)`（画面中央が重なっている場所が変わったとき）、`enabled`、`sound`、`reach`（狙いを調べる距離。デフォルト `3.5` m）。長方形をます目に分けた場所は `gridRegions(width, height, columns, rows, hint)` で作れ、ますの中心は `centreOf(key, columns, rows)` で求められます
 - **`GlassPlate` の Props**: `width`、`height`、`title`（パネル上端に添える見出しテキスト）
 
 いずれのコンポーネントも、`position` や `rotation` など Three.js の `group` が受け取る標準の Props をそのまま渡すことができます。
@@ -137,3 +155,6 @@ setGlassEnvironment({ shade: 0.4, label: [0.04, 0.07, 0.14] })
 - **背景の屈折・ブラー処理の省略**: 背面にある景色をキャプチャしてぼかしたり屈折させたりする処理は行っていません。その分パフォーマンス負荷が軽く、端末や GPU による見た目の差異も発生しにくい設計になっています。
 - **描画順序（`renderOrder`）**: 半透明オブジェクトであるため、通常の不透明オブジェクトより後に描画されるよう `GLASS_ORDER` を設定しています。ワールド内に GlassUI よりもさらに手前（後）に描画したい半透明オブジェクトがある場合は、それより大きい `renderOrder` を指定してください。
 - **連打・チャタリング防止**: `0.14` 秒以内に連続して発火したクリックイベントは、1 回の入力としてデバウンス処理されます。
+- **`PickArea` の「押した点」**: XRift の `Interactable` は「どのオブジェクトが押されたか」しか通知しません。そのため `PickArea` は場所ごとに `Interactable` を 1 つずつ置いて「どの場所か」を返し、PC とスマートフォンでは XRift と同じ「画面中央からのレイ」で押した点を求めて添えます。VR のコントローラーで押した場合は点が分からないため `point` は `null` になります。点が必要な用途では、VR 向けに「場所ごとの代表点」などの代わりを用意してください（`GlassSlider` の溝は、VR では最大 24 分割のます目の中心の値になります）。
+- **見えない当たりの形も押せる**: Three.js のレイキャストは `visible` を見ないため、親を非表示にしても `PickArea` の形は押せてしまいます。見せていないあいだは `enabled={false}` にするか、コンポーネントごと外してください。当たりの形の材質は `material.visible = false` なので、描画回数には含まれません。
+- **`GlassField` の文字**: XRift の `TextInput` に渡す欄なので、押すと XRift 側の入力画面が開き、決めた文字が `onSubmit` に届きます（1 文字ずつの入力イベントはありません）。

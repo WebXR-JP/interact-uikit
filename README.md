@@ -4,11 +4,14 @@ XRift のワールド内に設置する、インタラクト用 3D UI コンポ�
 
 ![展望台の手すりに設置したガラス製の操作パネル](docs/console.jpg)
 
-現在は **GlassUI**（透明感のあるガラス製のボタン・スイッチ・スライダー・ベースプレート）を収録しています。フォルダを 1 つコピーするだけで導入できます。
+現在は **GlassUI**（透明感のあるガラス製のボタン・スイッチ・スライダー・数の入れ物・入力欄・ベースプレートと、「どこを押したか」を知るための `PickArea`）を収録しています。フォルダを 1 つコピーするだけで導入できます。
 
 - 画面上に重ねる 2D の Web UI（HTML オーバーレイ）ではなく、3D 空間内に実体として配置するオブジェクトです
 - クリック判定には XRift 標準の `Interactable` をそのまま使用しつつ、押し込みアニメーション・波紋・効果音・振動（ハプティクス）のフィードバックを追加しています
-- スライダーは、溝の両端の − ＋ ボタンで値を動かします（値の位置まで溝が光ります。スライダーは XRift 本番環境ではまだ試していません）
+- スライダーは、溝の両端の − ＋ ボタンで値を動かします（値の位置まで溝が光ります）。範囲（`min` / `max`）・刻み（`step`）・目盛り（`ticks`）・値の表示（`valueLabel`）を指定でき、溝そのものを押して値を選ぶこともできます
+- `GlassStepper`（− [値] ＋ の数の入れ物）と `GlassField`（XRift の `TextInput` を使ったガラスの入力欄）を用意しています
+- `PickArea` は、地図の地域や絵の中の物など、形で区切った「押せる場所」を見えない当たりの形として並べ、押された場所の名前と（PC・スマートフォンでは）押した点を返します
+- スライダー・`GlassStepper`・`GlassField`・`PickArea` は、XRift 本番環境ではまだ試していません
 - 外部の画像・音声・フォントファイルは不要です（アイコンや文字は動的に描画し、効果音はリアルタイムに合成します）
 - ラベルは日本語・英語・中国語の 3 言語を併記できます
 - XRift 本番環境での動作を確認済みです
@@ -16,7 +19,8 @@ XRift のワールド内に設置する、インタラクト用 3D UI コンポ�
 ![押すと沈み込み、波紋が広がり、スイッチのつまみがスライドするアニメーション](docs/press.webp)
 
 > **English** — In-world controls for [XRift](https://xrift.net) worlds (React Three Fiber): clear glass buttons, a switch, a
-> slider and a mounting plate, pressed through XRift's `Interactable`. No HTML overlay and no asset files. There is no npm package: copy the
+> slider, a number stepper, a text field and a mounting plate, pressed through XRift's `Interactable`, plus `PickArea` for
+> "which part of this map or picture was pressed". No HTML overlay and no asset files. There is no npm package: copy the
 > `GlassUI` folder into `src/components/` of your world. A short guide in English is [at the end](#english-summary).
 
 ## 設計方針
@@ -122,6 +126,10 @@ setGlassEnvironment({ sky: [0.05, 0.07, 0.14], horizon: [0.3, 0.2, 0.24], ground
   アバターが操作盤にめり込まないよう、ボタンごと覆う高さのコライダーを設置したところ、**開発環境では押せるにもかかわらず、XRift 本番環境では一切ボタンが押せなくなる**事象が発生しました。コライダーを手すりの高さまで下げてボタンをコライダーの外に出すことで解決したため、コライダーは「ボタンより低く、視点からボタンへの射線を遮らない位置」に配置してください。
 - **装飾用のパーティクル（`Points`）はレイキャスト対象から外す**  
   Three.js の `Points` はデフォルトの当たり判定閾値が大きく（約 1m 以内を通過するとヒット扱いになる）、`visible = false` でもレイキャストに反応します。ボタン付近に光の粒子などを配置すると見えない壁となってクリックを阻害するため、装飾用の `Points` には必ず `raycast={() => {}}` を指定してください（`GlassUI` 内部のパーティクルには設定済みです）。
+- **押した「点」は通知されない**  
+  `onInteract` に届くのは `id` だけで、レイが当たった位置は分かりません。地図のどの地域を押したかを知りたい場合は、地域ごとに `Interactable` を分けて置きます（`PickArea` はこれを行い、PC・スマートフォンでは XRift と同じ「画面中央からのレイ」で押した点も求めて添えます。VR のコントローラーで押した場合、点は `null` です）。
+- **見えないオブジェクトも押せる**  
+  レイキャストは `visible` を見ないため、親を `visible = false` にしても `Interactable` の子は押せてしまいます。見せていないあいだは `enabled={false}` にするか、アンマウントしてください。
 - **R3F の `onClick` を併用しない**  
   `Interactable` と React Three Fiber の `onClick` を同じ要素に設定すると、両方が発火して ON/OFF が即座に打ち消し合うことがあります。なお、`GlassUI` 側でも 0.14 秒以内の連続入力を 1 回として扱うチャタリング防止（デバウンス）処理を入れています。
 - **時間経過する処理は「開始時刻」だけを同期する**  
@@ -200,8 +208,43 @@ const toggleShow = useCallback(() => {
 - **型チェック**: XRift ワールドテンプレートの標準設定（`strict`、`noUnusedLocals` 等）でパスすることを確認済み  
   （`three` 0.183、`@react-three/fiber` 9.5、`@react-three/rapier` 2.2、`@xrift/world-components` 0.66、React 19.2、TypeScript 5.9）
 - **本番動作**: XRift 本番環境にて操作盤のボタンを押せることを確認済み（2026年11月）
+- **新しい部品**: `GlassSlider` の範囲・目盛り・溝を押す機能、`GlassStepper`、`GlassField`、`PickArea` は、`@xrift/world-components` 0.77 のワールドで型チェックと開発環境での表示のみ確認しています（XRift 本番環境では未確認）
 - **未検証の項目**: スマートフォンおよび VR ヘッドセット実機での操作感（ハプティクス振動を含む）、昼間などの明るい環境下での視認性
 
 ## ライセンス
 
 [MIT](LICENSE)
+
+## English summary
+
+**What it is.** `GlassUI` is a folder of React Three Fiber components for XRift worlds. Every control is a real object in the
+scene (not an HTML overlay) and is pressed through XRift's own `Interactable` (or `TextInput` for the text field). Feedback —
+press-in spring, ripple, sparks, synthesized sound, haptics and an edge glow while the screen centre is on it — is handled by the
+component. No image, audio or font files are loaded.
+
+**Install.** There is no npm package. Copy `GlassUI` into `src/components/GlassUI` of a world made with `xrift create world`;
+it only needs `three`, `@react-three/fiber`, `@xrift/world-components` and `react`, which the template already has.
+
+| Component | What it does |
+| --- | --- |
+| `GlassButton` | Round, pill or image-tile button; toggle (`on`) or one-shot; optional progress ring |
+| `GlassSwitch` | Sliding on/off switch |
+| `GlassSlider` | Groove with − / + buttons, the groove lights up to the value. `min` / `max` / `step`, dot `ticks`, a `valueLabel`, and the groove itself can be pressed (`pickable`) |
+| `GlassStepper` | − [value] + for whole numbers; the end buttons switch off at `min` / `max` |
+| `GlassField` | Glass text field around XRift's `TextInput`; the typed text arrives in `onSubmit` |
+| `PickArea` | Invisible hit shapes (`regions`) that report which one was pressed and, on PC and phone, the point; `null` point in VR |
+| `GlassPlate` | Thin glass base plate to mount controls on |
+
+```tsx
+<GlassSlider id="age" min={0} max={110} step={1} ticks={10} value={age} onChange={setAge} length={0.5} valueLabel={(v) => `${v}`} />
+<GlassStepper id="players" min={1} max={8} value={players} onChange={setPlayers} />
+<GlassField id="name" value={name} onSubmit={setName} placeholder="name" hint="Enter your name" />
+<PickArea id="map" regions={regions} onPick={(key, point) => choose(key, point)} onAim={setHover} />
+```
+
+**Things to know about XRift's `Interactable`.** It reaches about 3.5 m; it reports no hover and no hit point (so `GlassUI`
+computes its own screen-centre ray); it registers layer 11 when it mounts; colliders that wrap a button can make it unpressable in
+production; decorative `Points` near buttons should get `raycast={() => {}}`; hidden objects can still be hit, so disable or
+unmount controls you are not showing. Call `setGlassEnvironment` once to match the glass reflections to your sky.
+
+Full props (in Japanese) are in [GlassUI/README.md](GlassUI/README.md). License: MIT.
